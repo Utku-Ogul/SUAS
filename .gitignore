@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+*.pyo
+
+# Claude Code ayarları
+.claude/
+
+# Uçuş çıktıları
+survey_photos/
+suas_logs/
+sitl_logs/
+
+# YOLO model dosyaları (büyük, ayrı saklanmalı)
+*.pt
+
+# Video/görüntü çıktıları
+*.avi
+*.mp4
+
+# Ortama özgü
+*.egg-info/
+.env

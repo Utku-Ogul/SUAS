@@ -1,0 +1,98 @@
+================================================================
+  JETSON KURULUM VE DÜZELTME NOTLARI
+  SUAS 2025 - ArduPilot + YOLO + A8 Kamera
+================================================================
+
+----------------------------------------------------------------
+1. TensorRT DÖNÜŞÜMÜ (best.pt → best.engine)
+----------------------------------------------------------------
+Jetson'da bir kere çalıştır, sonra best.engine kullan:
+
+    cd /home/<kullanici>/Desktop/workspace/deneme
+    python3 model/Shortcut_AI_Detect\ V1/Shortcut/Export_TensorRT.py
+
+Veya manuel:
+    python3 -c "
+    from ultralytics import YOLO
+    model = YOLO('model/Shortcut_AI_Detect V1/Shortcut/best.pt')
+    model.export(format='engine', half=True, device=0)
+    "
+
+Oluşan best.engine dosyasını yolo_detector.py'e tanıt:
+    suas/detection/yolo_detector.py içinde:
+        MODEL_PATH = "model/Shortcut_AI_Detect V1/Shortcut/best.engine"
+
+
+----------------------------------------------------------------
+2. RTSP BUFFER SORUNU (kamera gecikmesi / donma)
+----------------------------------------------------------------
+suas/detection/rtsp_reader.py içinde şu satır olmalı:
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+Yoksa VideoCapture'dan sonra ekle.
+
+
+----------------------------------------------------------------
+3. FRAME SKIP (Jetson yük azaltma)
+----------------------------------------------------------------
+suas/tracker.py içinde _camera_loop metodunda:
+Her 3 frame'de bir YOLO çalışmalı, arada son sonuç kullanılmalı.
+Şu an kodda mevcut — kontrol et:
+    if self._frame_count % 3 == 0:
+        cx, cy, area, mask = self.detector.detect(frame)
+        self._last_det = (cx, cy, area, mask)
+    else:
+        cx, cy, area, mask = self._last_det
+
+
+----------------------------------------------------------------
+4. ÇALIŞTIRMA KOMUTU (Jetson)
+----------------------------------------------------------------
+# Orange Cube UART + A8 RTSP kamera:
+python3 -m suas.main \
+    --connect /dev/ttyTHS1,57600 \
+    --camera rtsp://192.168.144.25:8554/main.264
+
+# Sadece tracker (mapping kapalı):
+python3 -m suas.main \
+    --connect /dev/ttyTHS1,57600 \
+    --camera rtsp://192.168.144.25:8554/main.264 \
+    --no-mapping
+
+
+----------------------------------------------------------------
+5. BAĞLANTI TESTİ
+----------------------------------------------------------------
+cd suas/jetson
+bash run_tests.sh
+
+Test 1: Orange Cube heartbeat
+Test 2: RC kanal 7 switch durumu
+Test 3: Hiyerarşi (switch açık/kapalı komut engelleme)
+
+
+----------------------------------------------------------------
+6. HEDEF TESPİT PARAMETRELERİ
+----------------------------------------------------------------
+suas/config.py içinde:
+    DETECT_CONFIRM_SEC = 3.0   # 3 sn görününce kaydet
+suas/detection/yolo_detector.py içinde:
+    CONF_THRESH  = 0.80        # %80 güven eşiği
+    TARGET_CLASS = "Mannequin"
+
+
+----------------------------------------------------------------
+7. CLAUDE CODE'A YAZDIRILACAK DÜZELTMELER
+----------------------------------------------------------------
+Jetson'daki Claude Code'a şunu söyle:
+
+"suas/detection/rtsp_reader.py dosyasında VideoCapture açıldıktan
+sonra cap.set(cv2.CAP_PROP_BUFFERSIZE, 1) ekle.
+
+suas/tracker.py dosyasında _camera_loop içinde frame skip ekle:
+her 3 frame'de bir YOLO çalışsın, arada self._last_det kullanılsın.
+
+suas/detection/yolo_detector.py içinde MODEL_PATH'i best.engine
+olarak değiştir."
+
+================================================================

@@ -1,0 +1,8 @@
+pymavlink
+opencv-python
+numpy
+# GStreamer: sistem paketi olarak kurulmalı
+#   sudo apt install python3-gi gstreamer1.0-tools gstreamer1.0-plugins-good
+#   sudo apt install gstreamer1.0-libav gir1.2-gst-plugins-base-1.0
+# Gazebo transport (opsiyonel, simülasyon için):
+#   gz-transport13 Python bindings
